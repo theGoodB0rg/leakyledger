@@ -1,9 +1,10 @@
 name: Android APK release
 
-# Build the client and publish it to a GitHub Release whenever the Android app
-# changes. The release is tagged by the app's versionName, so bumping the version
-# in android/app/build.gradle.kts creates a new release; pushes within the same
-# version refresh that release's APK (always up to date).
+# Build the Android app and publish it to a GitHub Release whenever it changes.
+# The release is tagged by the app's versionName: bumping the version in
+# android/app/build.gradle.kts creates a new release, and pushes within the same
+# version refresh that release's APK. Every build is signed with the same key
+# (from repository secrets), so a new APK installs over an older one.
 on:
   push:
     branches: [main]
@@ -38,16 +39,31 @@ jobs:
           echo "name=$V" >> "$GITHUB_OUTPUT"
           echo "version is $V"
 
-      - name: Build debug APK
+      - name: Restore the signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/lab.jks"
+            echo "LL_KEYSTORE_FILE=$RUNNER_TEMP/lab.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::No signing key configured. This APK is signed with a throwaway key and cannot update an installed copy."
+          fi
+
+      - name: Build the release APK
         working-directory: android
+        env:
+          LL_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          LL_KEY_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          LL_KEY_ALIAS: leakyledger
         run: |
           chmod +x gradlew
-          ./gradlew :app:assembleDebug --no-daemon --stacktrace
+          ./gradlew :app:assembleRelease --no-daemon --stacktrace
 
       - name: Name the artifact
         run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk \
-             "leakyledger-client-v${{ steps.ver.outputs.name }}.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk \
+             "leakyledger-v${{ steps.ver.outputs.name }}.apk"
 
       - name: Publish / update the release
         uses: softprops/action-gh-release@v2
@@ -55,12 +71,12 @@ jobs:
           tag_name: "v${{ steps.ver.outputs.name }}"
           name: "LeakyLedger v${{ steps.ver.outputs.name }}"
           make_latest: true
-          files: "leakyledger-client-v${{ steps.ver.outputs.name }}.apk"
+          files: "leakyledger-v${{ steps.ver.outputs.name }}.apk"
           body: |
-            Android client for the **LeakyLedger** security lab — built automatically from `main`.
+            The Android app for the **LeakyLedger** security lab, built from `main`.
 
-            - Live lab: https://leakyledger-lab.fly.dev
-            - Source, vulnerability write-ups and the hardened build: this repo
+            - Play on the web: https://leakyledger-lab.fly.dev
+            - Install the APK below (Android 9 or newer). Spin up a sandbox in the app, or enter the code of the one you started on the web.
+            - Source, challenge list and write-ups: this repository.
 
-            This is a **debug build** (debug-signed; installs on Android 9+ / API 28). It is
-            intentionally insecure — for the lab only. Demo login: `you@leakyledger.lab` / `password`.
+            The app is vulnerable on purpose and holds no real money or data. Installing over v0.1.0 is not possible (the signing key changed); uninstall that one first.

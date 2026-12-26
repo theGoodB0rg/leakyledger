@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A gold wallet that drips: the app in one glyph. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFC84A"
+        android:pathData="M39,34h30a7,7 0 0 1 7,7v18a7,7 0 0 1 -7,7h-30a7,7 0 0 1 -7,-7v-18a7,7 0 0 1 7,-7z" />
+    <path
+        android:fillColor="#141821"
+        android:pathData="M60,45h16v10h-16a5,5 0 0 1 0,-10z" />
+    <path
+        android:fillColor="#FFC84A"
+        android:pathData="M62,50m-2.2,0a2.2,2.2 0 1 1 4.4,0a2.2,2.2 0 1 1 -4.4,0" />
+    <path
+        android:fillColor="#A78BFA"
+        android:pathData="M46,69C46,69 41.5,74.6 41.5,77.6a4.5,4.5 0 0 0 9,0C50.500,74.6 46,69 46,69z" />
+</vector>

@@ -17,3 +17,5 @@ geo/*.mmdb
 
 # local Fly secret note
 .fly-stats-token.txt
+/android/keystore.properties
+*.jks
