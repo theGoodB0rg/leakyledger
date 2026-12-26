@@ -9,8 +9,8 @@ permissions:
   contents: read
 
 jobs:
-  test:
-    name: vet, test, build
+  api:
+    name: API - vet, test, build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -22,10 +22,30 @@ jobs:
       - run: go test -race ./...
       - run: go build ./...
 
-  attacks:
-    name: vulns fire, and -hardened blocks them
+  site:
+    name: site - typecheck, build
     runs-on: ubuntu-latest
-    needs: test
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npx tsc --noEmit
+      - run: npm run build
+        env:
+          NEXT_PUBLIC_API_BASE: same-origin
+          NEXT_TELEMETRY_DISABLED: "1"
+
+  attacks:
+    name: exploits score, and -hardened refuses them
+    runs-on: ubuntu-latest
+    needs: api
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -33,32 +53,7 @@ jobs:
           go-version-file: go.mod
           cache: true
       - run: go build -o ll ./cmd/leakyledger
-
-      - name: IDOR fires on the vulnerable build
-        run: |
-          ./ll -addr 127.0.0.1:9090 -db :memory: -analytics-db :memory: &
-          sleep 1
-          TOK=$(curl -s -XPOST localhost:9090/api/login -d '{"email":"you@leakyledger.lab","password":"password"}' | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')
-          if curl -s localhost:9090/api/transactions/1 -H "Authorization: Bearer $TOK" | grep -q '"UserID":2'; then
-            echo "✓ IDOR exposed the victim's transaction"
-          else
-            echo "::error::IDOR did not fire on the vulnerable build"; exit 1
-          fi
-
-      - name: double-credit fires on the vulnerable build
-        run: |
-          BODY='{"event":"charge.success","data":{"reference":"REF-ci","amount":100000,"account":"you@leakyledger.lab","status":"success"}}'
-          SIG=$(printf '%s' "$BODY" | openssl dgst -sha512 -hmac test-secret | awk '{print $2}')
-          curl -s -XPOST localhost:9090/webhook -H "X-Signature: $SIG" -d "$BODY" >/dev/null
-          curl -s -XPOST localhost:9090/webhook -H "X-Signature: $SIG" -d "$BODY" >/dev/null
-          TOK=$(curl -s -XPOST localhost:9090/api/login -d '{"email":"you@leakyledger.lab","password":"password"}' | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')
-          BAL=$(curl -s localhost:9090/api/wallet -H "Authorization: Bearer $TOK" | sed -n 's/.*"balance_kobo":\([0-9]*\).*/\1/p')
-          if [ "$BAL" = "250000" ]; then echo "✓ one payment credited twice (₦500 + 2×₦1000)"; else echo "::error::expected 250000, got $BAL"; exit 1; fi
-
-      - name: the -hardened build blocks them
-        run: |
-          ./ll -addr 127.0.0.1:9091 -db :memory: -analytics-db :memory: -hardened &
-          sleep 1
-          TOK=$(curl -s -XPOST localhost:9091/api/login -d '{"email":"you@leakyledger.lab","password":"password"}' | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')
-          CODE=$(curl -s -o /dev/null -w "%{http_code}" localhost:9091/api/transactions/1 -H "Authorization: Bearer $TOK")
-          if [ "$CODE" = "403" ]; then echo "✓ hardened build returns 403 for the IDOR"; else echo "::error::hardened leaked, status $CODE"; exit 1; fi
+      - name: the exploits land and are scored on the vulnerable build
+        run: bash scripts/attack-check.sh vulnerable
+      - name: the hardened build refuses them
+        run: bash scripts/attack-check.sh hardened
