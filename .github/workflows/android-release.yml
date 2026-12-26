@@ -1,0 +1,61 @@
+name: Android APK release
+
+# Build the client and publish it to a GitHub Release whenever the Android app
+# changes. The release is tagged by the app's versionName, so bumping the version
+# in android/app/build.gradle.kts creates a new release; pushes within the same
+# version refresh that release's APK (always up to date).
+on:
+  push:
+    branches: [main]
+    paths:
+      - "android/**"
+      - ".github/workflows/android-release.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write # create tags/releases and upload assets
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Read app version
+        id: ver
+        run: |
+          V=$(grep -oP 'versionName\s*=\s*"\K[^"]+' android/app/build.gradle.kts)
+          echo "name=$V" >> "$GITHUB_OUTPUT"
+          echo "version is $V"
+
+      - name: Build debug APK
+        working-directory: android
+        run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
+
+      - name: Name the artifact
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk \
+             "leakyledger-client-v${{ steps.ver.outputs.name }}.apk"
+
+      - name: Publish / update the release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: "v${{ steps.ver.outputs.name }}"
+          name: "LeakyLedger v${{ steps.ver.outputs.name }}"
+          make_latest: true
+          files: "leakyledger-client-v${{ steps.ver.outputs.name }}.apk"
+          body: |
+            Android client for the **LeakyLedger** security lab — built automatically from `main`.
+
+            - Live lab: https://leakyledger-lab.fly.dev
+            - Source, vulnerability write-ups and the hardened build: this repo
+
+            This is a **debug build** (debug-signed; installs on Android 9+ / API 28). It is
+            intentionally insecure — for the lab only. Demo login: `you@leakyledger.lab` / `password`.
