@@ -42,6 +42,14 @@ holds ₦2,500,000 — the obvious target for the IDOR / privilege-escalation de
 The money path speaks the exact webhook shape ExactChange signs, so the tool runs
 against it unchanged to demonstrate the double-credit.
 
+## Android client
+
+[`android/`](android/README.md) is a real Jetpack Compose client of this API
+(log in, wallet, send, transactions) with its own deliberate mobile holes —
+hardcoded config + embedded key, no certificate pinning + cleartext allowed, a
+token stored in plaintext. The payoff chain: intercept the app's traffic, lift
+the token, and the server's IDOR hands you the victim's balance from the phone.
+
 ## Analytics (first-party, privacy-respecting)
 
 A built-in visitor counter — no third-party trackers. It shows page views,
