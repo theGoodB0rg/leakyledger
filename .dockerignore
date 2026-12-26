@@ -4,6 +4,13 @@ bin/
 *.db-shm
 *.log
 .git/
+.github/
 android/
 docs/
 *.md
+geo/
+.fly-stats-token.txt
+frontend/node_modules/
+frontend/.next/
+frontend/.env*.local
+frontend/tsconfig.tsbuildinfo

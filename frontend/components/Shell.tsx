@@ -18,7 +18,7 @@ const tabs = [
 ];
 
 export default function Shell({ children }: { children: React.ReactNode }) {
-  const { tenant, board, refresh, toast } = useSandbox();
+  const { tenant, board, refresh, toast, logout } = useSandbox();
   const pathname = usePathname();
   const base = `/t/${tenant}`;
   const prog = board?.progress;
@@ -34,8 +34,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
 
   async function reset() {
     await api.game.reset(tenant);
-    await refresh();
-    toast("Sandbox reset", "info");
+    logout(); // the reset re-created the accounts, so the old token is stale
     location.reload();
   }
 

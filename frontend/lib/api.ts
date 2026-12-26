@@ -1,6 +1,13 @@
-// Typed-ish client for the LeakyLedger Go API. Base URL from NEXT_PUBLIC_API_BASE.
-export const API_BASE =
-  process.env.NEXT_PUBLIC_API_BASE ?? "http://localhost:9090";
+// Typed-ish client for the LeakyLedger Go API.
+// NEXT_PUBLIC_API_BASE picks the server: unset means a local API on :9090 (dev);
+// "same-origin" means the origin that served this page (production, where the Go
+// server fronts both the API and this site); anything else is used as the URL.
+const rawBase = process.env.NEXT_PUBLIC_API_BASE;
+export const API_BASE = !rawBase
+  ? "http://localhost:9090"
+  : rawBase === "same-origin"
+    ? ""
+    : rawBase.replace(/\/$/, "");
 
 export type Resp<T = unknown> = { status: number; data: T };
 

@@ -19,7 +19,7 @@ type Challenge struct {
 }
 
 // Categories, ordered, for grouping in the UI.
-var Categories = []string{"access-control", "injection", "business-logic", "auth", "disclosure"}
+var Categories = []string{"access-control", "injection", "business-logic", "auth", "disclosure", "mobile"}
 
 // catalog is the ordered list of challenges.
 var catalog = []Challenge{
@@ -89,6 +89,19 @@ var catalog = []Challenge{
 		Where:    "GET /api/admin/users",
 		Hints:    []string{"That endpoint trusts the token's admin claim — forge one (see Skeleton Key).", "The admin user's record carries a FLAG{...}. Submit it here."},
 		Requires: []string{"jwt-none"},
+	},
+	{
+		ID: "apk-secret", Title: "Baked In", Category: "mobile", Difficulty: "medium", Points: 30, Flag: true,
+		Brief: "The Android app ships with a key it treats as a secret. Pull it out of the APK, use it on the partner endpoint the app hides, and submit the flag it returns.",
+		Where: "Android APK -> GET /api/partner/config",
+		Hints: []string{"Open the APK in jadx (or run strings on classes.dex) and look at BuildConfig — the key starts with ll_live_.", "Send it as the X-App-Key header to /api/partner/config in your sandbox. The app's hidden diagnostics screen (tap the version 7 times) names the same endpoint."},
+	},
+	{
+		ID: "deeplink", Title: "Link and Run", Category: "mobile", Difficulty: "medium", Points: 30,
+		Brief:    "Make the Android app move money without its user confirming anything. It handles a link it should never trust.",
+		Where:    "Android app deep link leakyledger://pay",
+		Hints:    []string{"The app's manifest exports a handler for the leakyledger:// scheme. What does it do with ?to= and ?amount= ?", `With the app signed in: adb shell am start -a android.intent.action.VIEW -d "leakyledger://pay?to=victim@leakyledger.lab\&amount=100" — or put that link on any web page and tap it.`},
+		Requires: []string{"apk-secret"},
 	},
 }
 

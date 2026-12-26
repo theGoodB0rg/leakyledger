@@ -45,9 +45,28 @@ func (rl *rateLimiter) allow(ip string) bool {
 	return false
 }
 
+// prune forgets clients that have been quiet long enough to be back at a full
+// bucket, so the table does not grow for as long as the process lives.
+func (rl *rateLimiter) prune() {
+	rl.mu.Lock()
+	defer rl.mu.Unlock()
+	cutoff := time.Now().Add(-2 * time.Minute)
+	for ip, b := range rl.ips {
+		if b.last.Before(cutoff) {
+			delete(rl.ips, ip)
+		}
+	}
+}
+
 func (rl *rateLimiter) middleware(next http.Handler) http.Handler {
+	go func() {
+		for range time.Tick(5 * time.Minute) {
+			rl.prune()
+		}
+	}()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !rl.allow(clientIP(r)) {
+		// Static files of the site are free: one page load fetches dozens.
+		if !isAsset(r.URL.Path) && !rl.allow(clientIP(r)) {
 			http.Error(w, "rate limit exceeded — slow down", http.StatusTooManyRequests)
 			return
 		}

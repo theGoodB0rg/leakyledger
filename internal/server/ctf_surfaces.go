@@ -1,6 +1,7 @@
 package server
 
 import (
+	"crypto/subtle"
 	"encoding/json"
 	"net"
 	"net/http"
@@ -192,4 +193,34 @@ func (s *Server) promoRedeem(w http.ResponseWriter, r *http.Request) {
 	}
 	bal, _ := s.st.Balance(r.Context(), t.ID, claims.Sub)
 	writeJSON(w, http.StatusOK, map[string]any{"redeemed": true, "times": prior + 1, "balance_kobo": bal})
+}
+
+// ---- Partner config (hard-coded mobile key) ----
+
+// GET /t/{tenant}/api/partner/config — VULN: "authenticated" only by a shared
+// key that ships inside the Android APK, so anyone who unpacks the app can call
+// it. The hardened build removes the endpoint (a client can never keep a secret).
+func (s *Server) partnerConfig(w http.ResponseWriter, r *http.Request) {
+	t, ok := s.resolveTenant(w, r)
+	if !ok {
+		return
+	}
+	if s.cfg.Hardened || s.cfg.AppKey == "" {
+		s.apiFail(w, http.StatusNotFound, "not found", nil)
+		return
+	}
+	key := r.Header.Get("X-App-Key")
+	if subtle.ConstantTimeCompare([]byte(key), []byte(s.cfg.AppKey)) != 1 {
+		s.apiFail(w, http.StatusUnauthorized, "missing or invalid X-App-Key", nil)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"partner":        "LeakyLedger Mobile",
+		"settlement":     "T+1",
+		"daily_limit":    500000000,
+		"note":           "Internal partner configuration. Not for distribution.",
+		"flag":           s.gm.Flag(t.ID, "apk-secret"),
+		"flag_for":       "apk-secret",
+		"how_you_got_in": "a key shipped inside the mobile app",
+	})
 }

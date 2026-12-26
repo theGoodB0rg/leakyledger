@@ -11,6 +11,7 @@ const catColor: Record<string, string> = {
   "business-logic": "#ffc84a",
   auth: "#a78bfa",
   disclosure: "#fb7185",
+  mobile: "#22d3ee",
 };
 const catLabel: Record<string, string> = {
   "access-control": "Access control",
@@ -18,6 +19,7 @@ const catLabel: Record<string, string> = {
   "business-logic": "Business logic",
   auth: "Authentication",
   disclosure: "Disclosure",
+  mobile: "Mobile (Android app)",
 };
 
 export default function Challenges() {

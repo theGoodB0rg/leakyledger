@@ -125,12 +125,14 @@ func (s *Server) apiMe(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	_, claims, err := s.apiUser(r, t.ID)
+	u, claims, err := s.apiUser(r, t.ID)
 	if err != nil {
 		s.apiFail(w, http.StatusUnauthorized, "unauthorized", err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"user_id": claims.Sub, "email": claims.Email, "is_admin": claims.Admin})
+	// "known" lets a client notice its token outlived the account (a sandbox
+	// reset re-creates the users) and sign in again.
+	writeJSON(w, http.StatusOK, map[string]any{"user_id": claims.Sub, "email": claims.Email, "is_admin": claims.Admin, "known": u != nil})
 }
 
 // GET /t/{tenant}/api/wallet
@@ -267,6 +269,11 @@ func (s *Server) apiSend(w http.ResponseWriter, r *http.Request) {
 	if err := s.st.Transfer(r.Context(), t.ID, claims.Sub, recipient.ID, in.AmountKobo, in.Note); err != nil {
 		s.apiFail(w, http.StatusBadRequest, "transfer failed", err)
 		return
+	}
+	// VULN detection (mobile): the Android client marks transfers it fired
+	// straight from an exported deep link, with no confirmation from its user.
+	if !s.cfg.Hardened && strings.EqualFold(r.Header.Get("X-LL-Origin"), "deeplink") {
+		s.gm.Solve(r.Context(), t.ID, "deeplink")
 	}
 	bal, _ := s.st.Balance(r.Context(), t.ID, claims.Sub)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "balance_kobo": bal})

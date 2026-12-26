@@ -1,6 +1,6 @@
-# Fly.io config for the LeakyLedger lab. Deploy: `fly launch --copy-config` then
-# `fly deploy` (needs `fly auth login`). Scales to zero between visits (free),
-# so the first hit after idle cold-starts in ~a few seconds.
+# Fly.io config for the LeakyLedger lab: one small machine serving the site, the
+# sandboxes and the API on one URL. Deploy with `fly deploy` (needs `fly auth
+# login`). It sleeps between visits, so the first hit after idle takes a moment.
 app = "leakyledger-lab"
 primary_region = "lhr"
 
@@ -8,12 +8,14 @@ primary_region = "lhr"
 
 [env]
   ADDR = "0.0.0.0:8080"
-  DB = ":memory:"                           # lab data is throwaway; re-seeded hourly
-  ANALYTICS_DB = "/data/analytics.db"       # analytics persist on the volume below
+  DB = "/data/lab.db"                       # sandboxes + scores survive restarts and deploys
+  ANALYTICS_DB = "/data/analytics.db"
   GEO_DB = "/app/geo/dbip-country-lite.mmdb"
-  RATE_PER_MIN = "120"
-  RESET_MINUTES = "60"
+  RATE_PER_MIN = "300"
+  PRUNE_HOURS = "336"                       # sandboxes idle for two weeks are deleted
   HARDENED = "0"
+  # Secrets (JWT_SECRET, GAME_SECRET, STATS_TOKEN) are set with `fly secrets set`,
+  # never here.
 
 [mounts]
   source = "lldata"
@@ -29,6 +31,7 @@ primary_region = "lhr"
   [[http_service.checks]]
     interval = "30s"
     timeout = "4s"
+    grace_period = "10s"
     method = "get"
     path = "/healthz"
 

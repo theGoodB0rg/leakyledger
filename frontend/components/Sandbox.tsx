@@ -89,7 +89,14 @@ export function SandboxProvider({ tenant, children }: { tenant: string; children
   useEffect(() => {
     const existing = getToken(tenant);
     (async () => {
-      if (existing) setTokenState(existing);
+      // A saved token can outlive its account (it expires after a day, and a
+      // sandbox reset re-creates the users), so check it before trusting it.
+      let ok = false;
+      if (existing) {
+        const me = await api.me(tenant, existing);
+        ok = me.status === 200 && (me.data as { known?: boolean } | null)?.known !== false;
+      }
+      if (ok && existing) setTokenState(existing);
       else await login();
       await refresh();
     })();

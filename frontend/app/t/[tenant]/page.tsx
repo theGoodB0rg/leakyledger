@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, naira, type Txn } from "@/lib/api";
 import { useSandbox } from "@/components/Sandbox";
+import { APK_URL } from "@/lib/site";
 
 export default function Dashboard() {
   const { tenant, token } = useSandbox();
@@ -76,6 +77,28 @@ export default function Dashboard() {
             ))}
           </ul>
         )}
+      </section>
+
+      <section
+        className="card flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between"
+        style={{ borderLeft: "3px solid #22d3ee" }}
+      >
+        <div>
+          <h2 className="font-semibold">Take this sandbox to your phone</h2>
+          <p className="mt-1 text-sm text-dim">
+            Install the Android app, choose "I already have a sandbox code" and enter{" "}
+            <code className="rounded bg-bg px-1.5 py-0.5 font-mono text-ink">{tenant}</code>. Your score
+            follows you, and two challenges live only in the app.
+          </p>
+        </div>
+        <a
+          href={APK_URL}
+          target="_blank"
+          rel="noopener"
+          className="shrink-0 rounded-lg border border-line px-4 py-2 text-center text-sm hover:bg-panel2"
+        >
+          Get the Android app
+        </a>
       </section>
     </div>
   );

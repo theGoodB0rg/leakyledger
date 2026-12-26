@@ -24,6 +24,7 @@ import (
 const (
 	webhookSecret = "ws"
 	gameSecret    = "gsecret"
+	appKey        = "ll_test_key"
 )
 
 func newServer(t *testing.T) *httptest.Server {
@@ -37,7 +38,7 @@ func newServer(t *testing.T) *httptest.Server {
 	t.Cleanup(func() { an.Close() })
 	gm := game.New(st, gameSecret)
 	srv, err := server.New(st, gm, an, server.Config{
-		JWTSecret: "js", WebhookSecret: webhookSecret, GameSecret: gameSecret, Geo: geo.Open(""),
+		JWTSecret: "js", WebhookSecret: webhookSecret, GameSecret: gameSecret, AppKey: appKey, Geo: geo.Open(""),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -48,6 +49,12 @@ func newServer(t *testing.T) *httptest.Server {
 }
 
 func do(t *testing.T, method, url, token string, body any) (int, map[string]any) {
+	t.Helper()
+	return doH(t, method, url, token, body, nil)
+}
+
+// doH is do with extra request headers.
+func doH(t *testing.T, method, url, token string, body any, hdr map[string]string) (int, map[string]any) {
 	t.Helper()
 	var r io.Reader
 	if body != nil {
@@ -60,6 +67,9 @@ func do(t *testing.T, method, url, token string, body any) (int, map[string]any)
 	}
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	for k, v := range hdr {
+		req.Header.Set(k, v)
 	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
@@ -161,6 +171,24 @@ func TestCTFFlow(t *testing.T) {
 	// 8d. promo reuse — redeem the one-time code twice.
 	do(t, "POST", base+"/api/promo", token, map[string]string{"code": "WELCOME50"})
 	do(t, "POST", base+"/api/promo", token, map[string]string{"code": "WELCOME50"})
+
+	// 8e. mobile: the key baked into the APK opens the partner endpoint.
+	if code, _ := doH(t, "GET", base+"/api/partner/config", "", nil, map[string]string{"X-App-Key": "wrong"}); code != http.StatusUnauthorized {
+		t.Fatalf("partner config with a wrong key: want 401, got %d", code)
+	}
+	code, pm := doH(t, "GET", base+"/api/partner/config", "", nil, map[string]string{"X-App-Key": appKey})
+	apkFlag, _ := pm["flag"].(string)
+	if code != http.StatusOK || !strings.HasPrefix(apkFlag, "FLAG{") {
+		t.Fatalf("partner config: want 200 + flag, got %d %v", code, pm)
+	}
+	if _, fm := do(t, "POST", base+"/api/game/flag", "", map[string]string{"challenge": "apk-secret", "flag": apkFlag}); fm["solved"] != true {
+		t.Fatalf("apk-secret flag rejected: %v", fm)
+	}
+	// 8f. mobile: a transfer the app fired from its exported deep link.
+	if code, sm := doH(t, "POST", base+"/api/send", token, map[string]any{"to_email": "victim@leakyledger.lab", "amount_kobo": 100},
+		map[string]string{"X-LL-Origin": "deeplink"}); code != http.StatusOK {
+		t.Fatalf("deeplink send: want 200, got %d %v", code, sm)
+	}
 
 	// 9. the scoreboard should now show every challenge solved.
 	_, m = do(t, "GET", base+"/api/game/challenges", "", nil)

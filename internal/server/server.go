@@ -26,10 +26,12 @@ type Config struct {
 	JWTSecret     string
 	WebhookSecret string
 	GameSecret    string
+	AppKey        string // the "secret" baked into the Android APK (apk-secret challenge)
 	RatePerMin    int
 	StatsToken    string
 	Geo           *geo.Resolver
 	AllowOrigin   string // CORS origin for the SPA (e.g. http://localhost:3000); "*" ok for a lab
+	WebUpstream   string // the web frontend to serve everything else from (e.g. http://127.0.0.1:3000)
 }
 
 type Server struct {
@@ -38,6 +40,7 @@ type Server struct {
 	an  *analytics.Analytics
 	cfg Config
 	tpl *template.Template
+	web http.Handler // reverse proxy to the web frontend; nil when the API runs alone
 }
 
 func New(st *store.Store, gm *game.Game, an *analytics.Analytics, cfg Config) (*Server, error) {
@@ -47,7 +50,13 @@ func New(st *store.Store, gm *game.Game, an *analytics.Analytics, cfg Config) (*
 	if err != nil {
 		return nil, err
 	}
-	return &Server{st: st, gm: gm, an: an, cfg: cfg, tpl: tpl}, nil
+	s := &Server{st: st, gm: gm, an: an, cfg: cfg, tpl: tpl}
+	if cfg.WebUpstream != "" {
+		if s.web, err = newWebProxy(cfg.WebUpstream); err != nil {
+			return nil, err
+		}
+	}
+	return s, nil
 }
 
 var tenantRe = regexp.MustCompile(`^[a-z0-9]{4,32}$`)
@@ -74,8 +83,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /t/{tenant}/api/support", s.supportList)  // stored XSS
 	mux.HandleFunc("POST /t/{tenant}/api/support", s.supportPost) // stored XSS
 	mux.HandleFunc("GET /t/{tenant}/api/profile", s.profileGet)
-	mux.HandleFunc("POST /t/{tenant}/api/profile", s.profileSet) // SSRF
-	mux.HandleFunc("POST /t/{tenant}/api/promo", s.promoRedeem)  // promo reuse
+	mux.HandleFunc("POST /t/{tenant}/api/profile", s.profileSet)          // SSRF
+	mux.HandleFunc("POST /t/{tenant}/api/promo", s.promoRedeem)           // promo reuse
+	mux.HandleFunc("GET /t/{tenant}/api/partner/config", s.partnerConfig) // hard-coded APK key
 
 	// tenant-scoped game
 	mux.HandleFunc("GET /t/{tenant}/api/game/challenges", s.gameChallenges)
@@ -91,7 +101,12 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("OPTIONS /api/collect", s.collect)
 	mux.HandleFunc("GET /stats", s.stats)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte("ok")) })
-	mux.HandleFunc("GET /", s.root)
+	mux.HandleFunc("GET /api/info", s.root)
+	if s.web != nil {
+		mux.Handle("/", s.web) // the site and the sandbox pages
+	} else {
+		mux.HandleFunc("GET /", s.root)
+	}
 	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServerFS(mustSub(web.Static, "static"))))
 
 	var h http.Handler = s.recoverer(mux)
@@ -117,7 +132,7 @@ func (s *Server) cors(next http.Handler) http.Handler {
 		if o := s.cfg.AllowOrigin; o != "" {
 			w.Header().Set("Access-Control-Allow-Origin", o)
 			w.Header().Set("Vary", "Origin")
-			w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type")
+			w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, X-App-Key, X-LL-Origin")
 			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
 		}
 		if r.Method == http.MethodOptions {

@@ -14,6 +14,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"os/exec"
 	"strconv"
 	"strings"
 	"time"
@@ -32,11 +33,14 @@ func main() {
 	jwtSecret := flag.String("jwt-secret", envOr("JWT_SECRET", "dev-secret-change-me"), "JWT signing secret")
 	webhookSecret := flag.String("webhook-secret", envOr("WEBHOOK_SECRET", "test-secret"), "webhook HMAC secret")
 	gameSecret := flag.String("game-secret", envOr("GAME_SECRET", "dev-flag-secret-change-me"), "secret for deriving per-tenant flags")
+	appKey := flag.String("app-key", envOr("APP_KEY", "ll_live_7f3ac91b2e8d4a60"), "the key baked into the Android APK (intentionally recoverable; apk-secret challenge)")
 	allowOrigin := flag.String("allow-origin", envOr("ALLOW_ORIGIN", ""), "CORS origin for the SPA (e.g. http://localhost:3000)")
 	ratePerMin := flag.Int("rate", envInt("RATE_PER_MIN", 0), "max requests/min per client IP (0 = off)")
 	analyticsDB := flag.String("analytics-db", envOr("ANALYTICS_DB", "analytics.db"), "SQLite file for analytics")
 	statsToken := flag.String("stats-token", os.Getenv("STATS_TOKEN"), "token to view /stats remotely")
 	geoDB := flag.String("geo-db", envOr("GEO_DB", "geo/dbip-country-lite.mmdb"), "offline IP->country mmdb")
+	webUpstream := flag.String("web-upstream", envOr("WEB_UPSTREAM", ""), "serve every non-API path from this web frontend (e.g. http://127.0.0.1:3000)")
+	webCmd := flag.String("web-cmd", envOr("WEB_CMD", ""), "command that runs the web frontend; started and kept alive by this process")
 	pruneHours := flag.Int("prune-hours", envInt("PRUNE_HOURS", 48), "delete sandboxes idle longer than N hours (0 = never)")
 	flag.Parse()
 
@@ -69,7 +73,9 @@ func main() {
 		JWTSecret:     *jwtSecret,
 		WebhookSecret: *webhookSecret,
 		GameSecret:    *gameSecret,
+		AppKey:        *appKey,
 		AllowOrigin:   *allowOrigin,
+		WebUpstream:   *webUpstream,
 		RatePerMin:    *ratePerMin,
 		StatsToken:    *statsToken,
 		Geo:           geoResolver,
@@ -91,15 +97,41 @@ func main() {
 		}()
 	}
 
+	if *webCmd != "" {
+		go superviseWeb(*webCmd)
+	}
+
 	mode := "VULNERABLE"
 	if *hardened {
 		mode = "HARDENED"
 	}
 	log.Printf("LeakyLedger (%s) on http://%s  —  POST /api/new for a sandbox", mode, *addr)
+	if *webUpstream != "" {
+		log.Printf("serving the web frontend from %s", *webUpstream)
+	}
 
 	httpSrv := &http.Server{Addr: *addr, Handler: srv.Handler(), ReadHeaderTimeout: 5 * time.Second}
 	if err := httpSrv.ListenAndServe(); err != nil {
 		log.Fatal(err)
+	}
+}
+
+// superviseWeb runs the web frontend as a child process and starts it again if
+// it ever exits, so one container serves the site and the API together.
+func superviseWeb(cmdline string) {
+	parts := strings.Fields(cmdline)
+	if len(parts) == 0 {
+		return
+	}
+	for {
+		cmd := exec.Command(parts[0], parts[1:]...)
+		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+		started := time.Now()
+		err := cmd.Run()
+		log.Printf("web frontend exited (%v); restarting", err)
+		if time.Since(started) < 5*time.Second {
+			time.Sleep(2 * time.Second) // do not spin if it cannot start at all
+		}
 	}
 }
 

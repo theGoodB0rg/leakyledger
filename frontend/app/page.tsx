@@ -4,14 +4,22 @@ import { motion } from "motion/react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { api } from "@/lib/api";
+import { APK_URL } from "@/lib/site";
 
 const flaws = [
-  { t: "Broken access control", d: "Read accounts and transactions that aren't yours.", c: "#60a5fa" },
-  { t: "SQL injection", d: "Make the database spill its secrets through a search box.", c: "#34d399" },
-  { t: "Business logic", d: "Mint money twice; grant yourself admin at sign-up.", c: "#ffc84a" },
-  { t: "Broken auth", d: "Forge an unsigned JWT and walk into the admin panel.", c: "#a78bfa" },
-  { t: "Info disclosure", d: "Coax stack traces and internals out of error pages.", c: "#fb7185" },
-  { t: "Capture the flag", d: "Steal the admin's secret and submit it for points.", c: "#f472b6" },
+  { t: "Broken access control", d: "Read receipts that aren't yours. Make the server fetch what it shouldn't.", c: "#60a5fa" },
+  { t: "Injection", d: "Make the database spill through a search box. Plant a script in a chat.", c: "#34d399" },
+  { t: "Business logic", d: "Mint money twice, reuse a one-time bonus, grant yourself admin at sign-up.", c: "#ffc84a" },
+  { t: "Broken auth", d: "Forge an unsigned JWT, walk into the admin panel and take the flag.", c: "#a78bfa" },
+  { t: "Info disclosure", d: "Coax database errors and internals out of error responses.", c: "#fb7185" },
+  { t: "Mobile app flaws", d: "Pull a baked-in key out of the APK. Fire a link that moves money.", c: "#22d3ee" },
+];
+
+const facts = [
+  { n: "12", l: "scored challenges" },
+  { n: "6", l: "vulnerability classes" },
+  { n: "2", l: "surfaces: web + Android" },
+  { n: "1", l: "private sandbox each" },
 ];
 
 export default function Landing() {
@@ -72,8 +80,8 @@ export default function Landing() {
             transition={{ duration: 0.55, delay: 0.12 }}
             className="mt-5 max-w-2xl text-lg text-dim"
           >
-            LeakyLedger looks like a real fintech app — but it's a hands-on hacking range.
-            Spin up your own private sandbox, break broken access control, SQL injection, JWT and
+            LeakyLedger looks like a real fintech app, but it's a hands-on hacking range. Spin up
+            your own private sandbox, break broken access control, SQL injection, forged tokens and
             business-logic flaws, and watch each one score on the leaderboard.
           </motion.p>
 
@@ -99,9 +107,23 @@ export default function Landing() {
               How it works
             </a>
           </motion.div>
+
+          <motion.dl
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.55, delay: 0.28 }}
+            className="mt-12 grid max-w-3xl grid-cols-2 gap-x-8 gap-y-5 sm:grid-cols-4"
+          >
+            {facts.map((f) => (
+              <div key={f.l}>
+                <dt className="tabnum text-3xl font-extrabold text-ink">{f.n}</dt>
+                <dd className="mt-1 text-sm text-dim">{f.l}</dd>
+              </div>
+            ))}
+          </motion.dl>
         </section>
 
-        <section className="pb-24">
+        <section className="pb-20">
           <h2 className="mb-6 text-sm font-semibold uppercase tracking-widest text-muted">
             What you'll break
           </h2>
@@ -123,12 +145,40 @@ export default function Landing() {
             ))}
           </div>
           <p className="mt-8 max-w-2xl text-sm text-muted">
-            Every objective is scored, with hints and a leaderboard. Each sandbox is yours alone —
-            your attacks never affect other players. Flip to a hardened build to see the fix for any
-            flaw you land.
+            Every objective is scored, with hints and a leaderboard. Each sandbox is yours alone, so
+            your attacks never affect other players. The source ships a hardened build that fixes
+            every flaw, so you can read the fix for anything you land.
           </p>
         </section>
       </main>
+
+      <section className="mx-auto max-w-6xl px-6 pb-24">
+        <motion.div
+          initial={{ opacity: 0, y: 18 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: "-60px" }}
+          transition={{ duration: 0.45 }}
+          className="card flex flex-col gap-6 overflow-hidden p-7 sm:flex-row sm:items-center sm:justify-between"
+          style={{ borderLeft: "3px solid #22d3ee" }}
+        >
+          <div className="max-w-xl">
+            <h2 className="text-2xl font-bold">The same wallet, on Android</h2>
+            <p className="mt-2 text-dim">
+              A native Android app runs against the same sandbox. Open it with your sandbox code and
+              your score follows you. It brings its own flaws: a key baked into the APK, a chat that
+              runs scripts, and a deep link that sends money without asking.
+            </p>
+          </div>
+          <a
+            href={APK_URL}
+            target="_blank"
+            rel="noopener"
+            className="shrink-0 rounded-xl border border-line px-6 py-3 text-center text-base font-semibold text-ink hover:bg-panel2"
+          >
+            Get the Android app
+          </a>
+        </motion.div>
+      </section>
 
       <footer className="border-t border-line py-8 text-center text-sm text-muted">
         LeakyLedger · deliberately vulnerable demo wallet ·{" "}

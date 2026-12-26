@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 
@@ -69,30 +70,61 @@ func randomID() string {
 	return hex.EncodeToString(b[:])
 }
 
-// analyticsMW records a page view for ordinary GET page requests.
+// analyticsMW records a page view for full page loads, and one "app opened"
+// event each time the Android client starts a session.
 func (s *Server) analyticsMW(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if s.an != nil && r.Method == http.MethodGet && isPageView(r.URL.Path) {
-			id, bot := s.resolveVisitor(w, r)
-			_ = s.an.Record(r.Context(), analytics.Event{
-				Visitor: id, Country: s.country(r), Bot: bot, Path: r.URL.Path, Source: "page",
-			})
+		if s.an != nil {
+			switch {
+			case r.Method == http.MethodGet && isDocumentRequest(r):
+				if page := pagePath(r.URL.Path); page != "" {
+					id, bot := s.resolveVisitor(w, r)
+					_ = s.an.Record(r.Context(), analytics.Event{
+						Visitor: id, Country: s.country(r), Bot: bot, Path: page, Source: "page",
+					})
+				}
+			case r.Method == http.MethodPost && isAppOpen(r):
+				s.recordAppOpen(r)
+			}
 		}
 		next.ServeHTTP(w, r)
 	})
 }
 
-func isPageView(p string) bool {
-	if p == "/favicon.ico" {
+// isDocumentRequest filters out the data fetches a single-page app makes while
+// the user stays on the site (and link prefetches), leaving real page loads.
+// Navigations inside the app are reported by the beacon instead.
+func isDocumentRequest(r *http.Request) bool {
+	if r.Header.Get("RSC") != "" || r.Header.Get("Next-Router-Prefetch") != "" || r.URL.Query().Has("_rsc") {
 		return false
 	}
-	for _, pre := range []string{"/static", "/api", "/healthz", "/analytics", "/stats", "/webhook", "/t"} {
-		if p == pre || strings.HasPrefix(p, pre+"/") {
-			return false
-		}
+	if p := r.Header.Get("Purpose"); p == "prefetch" || r.Header.Get("Sec-Purpose") != "" {
+		return false
 	}
 	return true
 }
+
+// isAppOpen reports whether this is the Android client signing in, which it
+// does once per app start.
+func isAppOpen(r *http.Request) bool {
+	return strings.HasPrefix(r.Header.Get("X-Client"), "android/") &&
+		strings.HasPrefix(r.URL.Path, "/t/") && strings.HasSuffix(r.URL.Path, "/api/login")
+}
+
+// recordAppOpen counts one Android session. The app sends a random install id
+// it made up on first run (no device identifier), which plays the role the
+// first-party cookie plays on the web: it tells a returning install from a new one.
+func (s *Server) recordAppOpen(r *http.Request) {
+	id := s.an.StableID(clientIP(r), r.UserAgent())
+	if inst := r.Header.Get("X-Install"); installRe.MatchString(inst) {
+		id = "a:" + inst
+	}
+	_ = s.an.Record(r.Context(), analytics.Event{
+		Visitor: id, Country: s.country(r), Confirmed: true, Path: "/android", Source: "android",
+	})
+}
+
+var installRe = regexp.MustCompile(`^[a-f0-9]{16,32}$`)
 
 // POST|GET /api/collect — the browser beacon. Same-origin: confirms the page
 // view as human. Cross-origin (e.g. the GitHub Pages demo): records one view.
@@ -112,6 +144,13 @@ func (s *Server) collect(w http.ResponseWriter, r *http.Request) {
 	if _, err := r.Cookie(visitorCookie); err == nil {
 		// Same-origin visitor we already recorded a page view for: mark it human.
 		s.an.Confirm(r.Context(), id)
+		// The site also reports moves between its own pages, which never reach
+		// the server as page loads.
+		if page := pagePath(r.URL.Query().Get("nav")); page != "" {
+			_ = s.an.Record(r.Context(), analytics.Event{
+				Visitor: id, Country: s.country(r), Bot: bot, Confirmed: true, Path: page, Source: "page",
+			})
+		}
 	} else {
 		// Cross-origin beacon (no cookie): record a single confirmed view.
 		path := r.URL.Query().Get("p")
