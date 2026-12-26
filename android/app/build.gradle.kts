@@ -17,7 +17,7 @@ android {
 
         // VULN: the API base and a shared "app key" are baked into the build, so
         // they are trivially recovered from the APK with jadx/strings.
-        buildConfigField("String", "API_BASE", "\"https://leakyledger.fly.dev\"")
+        buildConfigField("String", "API_BASE", "\"https://leakyledger-lab.fly.dev\"")
         buildConfigField("String", "APP_KEY", "\"ll_live_7f3ac91b2e8d4a60\"")
     }
 

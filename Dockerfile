@@ -16,7 +16,9 @@ COPY . .
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags "-s -w" -o /out/leakyledger ./cmd/leakyledger
 
 # --- run ---
-FROM gcr.io/distroless/static-debian12:nonroot
+# Root (not :nonroot) so the process can write the mounted Fly volume at /data
+# where analytics persists. Acceptable for an isolated lab with no RCE path.
+FROM gcr.io/distroless/static-debian12
 WORKDIR /app
 COPY --from=build /out/leakyledger /app/leakyledger
 COPY --from=geo /geo.mmdb /app/geo/dbip-country-lite.mmdb
@@ -33,5 +35,4 @@ ENV ADDR=0.0.0.0:8080 \
     HARDENED=0
 
 EXPOSE 8080
-USER nonroot:nonroot
 ENTRYPOINT ["/app/leakyledger"]

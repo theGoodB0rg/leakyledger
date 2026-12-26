@@ -44,7 +44,10 @@ func main() {
 
 	an, err := analytics.Open(*analyticsDB)
 	if err != nil {
-		log.Fatalf("open analytics: %v", err)
+		log.Printf("analytics at %q failed (%v); falling back to in-memory", *analyticsDB, err)
+		if an, err = analytics.Open(":memory:"); err != nil {
+			log.Fatalf("open analytics: %v", err)
+		}
 	}
 	defer an.Close()
 	an.Prune(context.Background(), 180*24*time.Hour) // retention cap

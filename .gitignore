@@ -14,3 +14,6 @@ geo/*.mmdb
 /android/build/
 /android/app/build/
 /android/local.properties
+
+# local Fly secret note
+.fly-stats-token.txt
