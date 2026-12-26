@@ -1,49 +1,11 @@
 package server
 
 import (
-	"context"
-	"log"
 	"net"
 	"net/http"
 	"sync"
 	"time"
 )
-
-// ResetAndSeed wipes all data and recreates the demo accounts. Used by the
-// public lab so anyone's mess (the vulns let you trash data) rolls back.
-func (s *Server) ResetAndSeed(ctx context.Context) error {
-	if err := s.st.Reset(ctx); err != nil {
-		return err
-	}
-	s.mu.Lock()
-	s.sessions = map[string]int64{}
-	s.mu.Unlock()
-	return seed(ctx, s.st)
-}
-
-// StartAutoReset re-seeds the lab every interval until ctx is done. A no-op if
-// interval <= 0.
-func (s *Server) StartAutoReset(ctx context.Context, interval time.Duration) {
-	if interval <= 0 {
-		return
-	}
-	go func() {
-		t := time.NewTicker(interval)
-		defer t.Stop()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-t.C:
-				if err := s.ResetAndSeed(ctx); err != nil {
-					log.Printf("auto-reset: %v", err)
-				} else {
-					log.Printf("auto-reset: lab data restored")
-				}
-			}
-		}
-	}()
-}
 
 // ---- rate limiting (token bucket per client IP) ----
 
@@ -71,7 +33,7 @@ func (rl *rateLimiter) allow(ip string) bool {
 		rl.ips[ip] = &bucket{tokens: rl.perMin - 1, last: now}
 		return true
 	}
-	b.tokens += (now.Sub(b.last).Seconds()) * (rl.perMin / 60.0)
+	b.tokens += now.Sub(b.last).Seconds() * (rl.perMin / 60.0)
 	if b.tokens > rl.perMin {
 		b.tokens = rl.perMin
 	}

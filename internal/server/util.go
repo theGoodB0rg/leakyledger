@@ -1,10 +1,6 @@
 package server
 
-import (
-	"io/fs"
-
-	"github.com/theGoodB0rg/leakyledger/internal/auth"
-)
+import "io/fs"
 
 func mustSub(f fs.FS, dir string) fs.FS {
 	sub, err := fs.Sub(f, dir)
@@ -13,5 +9,3 @@ func mustSub(f fs.FS, dir string) fs.FS {
 	}
 	return sub
 }
-
-func newSessionToken() string { return auth.NewSessionToken() }

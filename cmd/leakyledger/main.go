@@ -1,8 +1,9 @@
-// Command leakyledger runs the LeakyLedger demo wallet — a deliberately
-// vulnerable fintech app for security training and portfolio demos.
+// Command leakyledger runs the LeakyLedger platform — a deliberately vulnerable
+// fintech app turned into a multiplayer, scored CTF. Each player gets an isolated
+// sandbox under /t/{tenant}/...; challenges are detected as exploits land.
 //
 //	leakyledger                 # vulnerable build on http://127.0.0.1:9090
-//	leakyledger -hardened       # the same app with every flaw fixed
+//	leakyledger -hardened       # every flaw fixed (the "solution" view)
 //
 // It is a LAB. Run it only where you intend it to be attacked.
 package main
@@ -18,6 +19,7 @@ import (
 	"time"
 
 	"github.com/theGoodB0rg/leakyledger/internal/analytics"
+	"github.com/theGoodB0rg/leakyledger/internal/game"
 	"github.com/theGoodB0rg/leakyledger/internal/geo"
 	"github.com/theGoodB0rg/leakyledger/internal/server"
 	"github.com/theGoodB0rg/leakyledger/internal/store"
@@ -29,11 +31,13 @@ func main() {
 	hardened := flag.Bool("hardened", os.Getenv("HARDENED") == "1", "run the patched build (all vulns fixed)")
 	jwtSecret := flag.String("jwt-secret", envOr("JWT_SECRET", "dev-secret-change-me"), "JWT signing secret")
 	webhookSecret := flag.String("webhook-secret", envOr("WEBHOOK_SECRET", "test-secret"), "webhook HMAC secret")
-	ratePerMin := flag.Int("rate", envInt("RATE_PER_MIN", 0), "max requests/min per client IP (0 = off); use when exposed")
-	resetMinutes := flag.Int("reset-minutes", envInt("RESET_MINUTES", 0), "wipe & re-seed lab data every N minutes (0 = never)")
-	analyticsDB := flag.String("analytics-db", envOr("ANALYTICS_DB", "analytics.db"), "SQLite file for analytics (\":memory:\" to disable persistence)")
-	statsToken := flag.String("stats-token", os.Getenv("STATS_TOKEN"), "token required to view /stats when exposed (set via a secret, never hardcoded)")
-	geoDB := flag.String("geo-db", envOr("GEO_DB", "geo/dbip-country-lite.mmdb"), "offline IP->country mmdb (optional; falls back to host geo header)")
+	gameSecret := flag.String("game-secret", envOr("GAME_SECRET", "dev-flag-secret-change-me"), "secret for deriving per-tenant flags")
+	allowOrigin := flag.String("allow-origin", envOr("ALLOW_ORIGIN", ""), "CORS origin for the SPA (e.g. http://localhost:3000)")
+	ratePerMin := flag.Int("rate", envInt("RATE_PER_MIN", 0), "max requests/min per client IP (0 = off)")
+	analyticsDB := flag.String("analytics-db", envOr("ANALYTICS_DB", "analytics.db"), "SQLite file for analytics")
+	statsToken := flag.String("stats-token", os.Getenv("STATS_TOKEN"), "token to view /stats remotely")
+	geoDB := flag.String("geo-db", envOr("GEO_DB", "geo/dbip-country-lite.mmdb"), "offline IP->country mmdb")
+	pruneHours := flag.Int("prune-hours", envInt("PRUNE_HOURS", 48), "delete sandboxes idle longer than N hours (0 = never)")
 	flag.Parse()
 
 	st, err := store.Open(*dbPath)
@@ -50,18 +54,22 @@ func main() {
 		}
 	}
 	defer an.Close()
-	an.Prune(context.Background(), 180*24*time.Hour) // retention cap
+	an.Prune(context.Background(), 180*24*time.Hour)
 
 	geoResolver := geo.Open(*geoDB)
 	defer geoResolver.Close()
 
+	gm := game.New(st, *gameSecret)
+
 	warnOnWeakSecrets(*addr, *jwtSecret, *webhookSecret, *statsToken)
 
-	srv, err := server.New(st, an, server.Config{
+	srv, err := server.New(st, gm, an, server.Config{
 		Addr:          *addr,
 		Hardened:      *hardened,
 		JWTSecret:     *jwtSecret,
 		WebhookSecret: *webhookSecret,
+		GameSecret:    *gameSecret,
+		AllowOrigin:   *allowOrigin,
 		RatePerMin:    *ratePerMin,
 		StatsToken:    *statsToken,
 		Geo:           geoResolver,
@@ -69,21 +77,44 @@ func main() {
 	if err != nil {
 		log.Fatalf("server: %v", err)
 	}
-	if err := srv.Seed(context.Background()); err != nil {
-		log.Fatalf("seed: %v", err)
+
+	// Housekeeping: prune idle sandboxes so the public lab stays clean.
+	if *pruneHours > 0 {
+		go func() {
+			keep := time.Duration(*pruneHours) * time.Hour
+			t := time.NewTicker(time.Hour)
+			defer t.Stop()
+			for range t.C {
+				st.PruneTenants(context.Background(), keep)
+				an.Prune(context.Background(), 180*24*time.Hour)
+			}
+		}()
 	}
-	srv.StartAutoReset(context.Background(), time.Duration(*resetMinutes)*time.Minute)
 
 	mode := "VULNERABLE"
 	if *hardened {
 		mode = "HARDENED"
 	}
-	log.Printf("LeakyLedger (%s) on http://%s  —  db=%s", mode, *addr, *dbPath)
-	log.Printf("demo login: you@leakyledger.lab / password")
+	log.Printf("LeakyLedger (%s) on http://%s  —  POST /api/new for a sandbox", mode, *addr)
 
 	httpSrv := &http.Server{Addr: *addr, Handler: srv.Handler(), ReadHeaderTimeout: 5 * time.Second}
 	if err := httpSrv.ListenAndServe(); err != nil {
 		log.Fatal(err)
+	}
+}
+
+func warnOnWeakSecrets(addr, jwt, webhook, statsToken string) {
+	if strings.HasPrefix(addr, "127.0.0.1") || strings.HasPrefix(addr, "localhost") {
+		return
+	}
+	if jwt == "dev-secret-change-me" {
+		log.Printf("WARNING: default JWT secret while exposed — set JWT_SECRET via a host secret")
+	}
+	if webhook == "test-secret" {
+		log.Printf("NOTE: default webhook secret (intentionally public for the lab's double-credit challenge)")
+	}
+	if statsToken == "" {
+		log.Printf("WARNING: STATS_TOKEN unset — /stats refuses non-loopback requests")
 	}
 }
 
@@ -92,25 +123,6 @@ func envOr(key, def string) string {
 		return v
 	}
 	return def
-}
-
-// warnOnWeakSecrets nudges toward injecting real secrets when the server is
-// exposed beyond loopback. Secrets must come from the host's secret store
-// (e.g. `fly secrets set`), never from committed config.
-func warnOnWeakSecrets(addr, jwt, webhook, statsToken string) {
-	public := !strings.HasPrefix(addr, "127.0.0.1") && !strings.HasPrefix(addr, "localhost")
-	if !public {
-		return
-	}
-	if jwt == "dev-secret-change-me" {
-		log.Printf("WARNING: using the default JWT secret while exposed — set JWT_SECRET via a host secret")
-	}
-	if webhook == "test-secret" {
-		log.Printf("WARNING: using the default webhook secret while exposed — set WEBHOOK_SECRET via a host secret")
-	}
-	if statsToken == "" {
-		log.Printf("WARNING: STATS_TOKEN is unset — /stats will refuse non-loopback requests. Set it via a host secret to view stats remotely")
-	}
 }
 
 func envInt(key string, def int) int {

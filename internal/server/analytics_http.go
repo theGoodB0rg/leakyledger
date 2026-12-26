@@ -86,7 +86,7 @@ func isPageView(p string) bool {
 	if p == "/favicon.ico" {
 		return false
 	}
-	for _, pre := range []string{"/static", "/api", "/healthz", "/analytics", "/stats", "/webhook"} {
+	for _, pre := range []string{"/static", "/api", "/healthz", "/analytics", "/stats", "/webhook", "/t"} {
 		if p == pre || strings.HasPrefix(p, pre+"/") {
 			return false
 		}
@@ -148,7 +148,7 @@ func (s *Server) stats(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, http.StatusInternalServerError, "could not read analytics", err)
 		return
 	}
-	s.render(w, "stats", map[string]any{"S": sum, "User": s.currentUser(r)})
+	s.render(w, "stats", map[string]any{"S": sum})
 }
 
 func (s *Server) statsAuthorized(r *http.Request) bool {

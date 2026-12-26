@@ -45,10 +45,11 @@ func weakHash(salt, password string) string {
 // ---- JWT (hand-rolled, intentionally flawed) ----
 
 type Claims struct {
-	Sub   int64  `json:"sub"`
-	Email string `json:"email"`
-	Admin bool   `json:"admin"`
-	Exp   int64  `json:"exp"`
+	Sub    int64  `json:"sub"`
+	Email  string `json:"email"`
+	Admin  bool   `json:"admin"`
+	Tenant string `json:"tenant,omitempty"`
+	Exp    int64  `json:"exp"`
 }
 
 var ErrInvalidToken = errors.New("invalid token")
@@ -121,6 +122,24 @@ func Parse(token, secret string, hardened bool) (*Claims, error) {
 		return nil, errors.New("token expired")
 	}
 	return &c, nil
+}
+
+// TokenAlg returns the "alg" from a token's header (e.g. "none", "HS256"),
+// without verifying anything — used to detect the alg:none forgery.
+func TokenAlg(token string) string {
+	parts := strings.Split(token, ".")
+	if len(parts) < 1 {
+		return ""
+	}
+	h, err := unb64(parts[0])
+	if err != nil {
+		return ""
+	}
+	var hdr struct {
+		Alg string `json:"alg"`
+	}
+	_ = json.Unmarshal(h, &hdr)
+	return hdr.Alg
 }
 
 // NewSessionToken returns a random opaque token for web sessions.

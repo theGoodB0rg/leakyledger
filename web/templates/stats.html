@@ -4,7 +4,7 @@
 <title>Stats — LeakyLedger</title>
 <link rel="stylesheet" href="/static/app.css">
 </head><body>
-{{template "chrome" .}}
+<header class="nav"><a class="logo" href="/">LeakyLedger · stats</a></header>
 <main class="wrap">
   <h1>Visitors</h1>
   <p class="muted">First-party, cookie-based, no personal data stored. Since {{if .S.Since.IsZero}}—{{else}}{{since .S.Since}} UTC{{end}}.</p>
@@ -23,19 +23,15 @@
   <div class="cols">
     <section class="panel">
       <h2>Countries</h2>
-      <table class="txns">
-        <tbody>
-          {{range .S.Countries}}<tr><td>{{.Country}}</td><td class="num">{{.Count}}</td></tr>{{else}}<tr><td class="muted">No data yet.</td></tr>{{end}}
-        </tbody>
-      </table>
+      <table class="txns"><tbody>
+        {{range .S.Countries}}<tr><td>{{.Country}}</td><td class="num">{{.Count}}</td></tr>{{else}}<tr><td class="muted">No data yet.</td></tr>{{end}}
+      </tbody></table>
     </section>
     <section class="panel">
       <h2>Top pages</h2>
-      <table class="txns">
-        <tbody>
-          {{range .S.TopPaths}}<tr><td class="mono small">{{.Path}}</td><td class="num">{{.Count}}</td></tr>{{else}}<tr><td class="muted">No data yet.</td></tr>{{end}}
-        </tbody>
-      </table>
+      <table class="txns"><tbody>
+        {{range .S.TopPaths}}<tr><td class="mono small">{{.Path}}</td><td class="num">{{.Count}}</td></tr>{{else}}<tr><td class="muted">No data yet.</td></tr>{{end}}
+      </tbody></table>
     </section>
   </div>
 
@@ -53,5 +49,4 @@
 
   <p class="muted small">Privacy: no IP addresses or user-agents are stored; a random first-party id measures returning visits; Do&nbsp;Not&nbsp;Track and Global Privacy Control are honoured. Data is pruned after 180 days.</p>
 </main>
-{{template "foot" .}}
 </body></html>{{end}}
