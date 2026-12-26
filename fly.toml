@@ -1,0 +1,32 @@
+# Fly.io config for the LeakyLedger lab. Deploy: `fly launch --copy-config` then
+# `fly deploy` (needs `fly auth login`). Scales to zero between visits (free),
+# so the first hit after idle cold-starts in ~a few seconds.
+app = "leakyledger"
+primary_region = "lhr"
+
+[build]
+
+[env]
+  ADDR = "0.0.0.0:8080"
+  DB = ":memory:"
+  ANALYTICS_DB = ":memory:"   # mount a volume and set /data/analytics.db to persist
+  RATE_PER_MIN = "120"
+  RESET_MINUTES = "60"
+  HARDENED = "0"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "suspend"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [[http_service.checks]]
+    interval = "30s"
+    timeout = "4s"
+    method = "get"
+    path = "/healthz"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"

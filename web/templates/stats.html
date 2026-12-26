@@ -1,0 +1,57 @@
+{{define "stats"}}<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stats — LeakyLedger</title>
+<link rel="stylesheet" href="/static/app.css">
+</head><body>
+{{template "chrome" .}}
+<main class="wrap">
+  <h1>Visitors</h1>
+  <p class="muted">First-party, cookie-based, no personal data stored. Since {{if .S.Since.IsZero}}—{{else}}{{since .S.Since}} UTC{{end}}.</p>
+
+  <div class="stat-grid">
+    <div class="stat"><span>Page views</span><b>{{.S.TotalViews}}</b></div>
+    <div class="stat"><span>Unique visitors</span><b>{{.S.UniqueVisitors}}</b></div>
+    <div class="stat"><span>Humans</span><b class="ok">{{.S.Humans}}</b></div>
+    <div class="stat"><span>Bots</span><b class="warn">{{.S.Bots}}</b></div>
+    <div class="stat"><span>Browser-confirmed</span><b>{{.S.Confirmed}}</b></div>
+    <div class="stat"><span>Returning (other days)</span><b class="accent">{{.S.Returning}}</b></div>
+    <div class="stat"><span>New today</span><b>{{.S.NewToday}}</b></div>
+    <div class="stat"><span>Returning today</span><b class="accent">{{.S.ReturningToday}}</b></div>
+  </div>
+
+  <div class="cols">
+    <section class="panel">
+      <h2>Countries</h2>
+      <table class="txns">
+        <tbody>
+          {{range .S.Countries}}<tr><td>{{.Country}}</td><td class="num">{{.Count}}</td></tr>{{else}}<tr><td class="muted">No data yet.</td></tr>{{end}}
+        </tbody>
+      </table>
+    </section>
+    <section class="panel">
+      <h2>Top pages</h2>
+      <table class="txns">
+        <tbody>
+          {{range .S.TopPaths}}<tr><td class="mono small">{{.Path}}</td><td class="num">{{.Count}}</td></tr>{{else}}<tr><td class="muted">No data yet.</td></tr>{{end}}
+        </tbody>
+      </table>
+    </section>
+  </div>
+
+  <section class="panel">
+    <h2>Recent hits</h2>
+    <table class="txns">
+      <thead><tr><th>When (UTC)</th><th>Country</th><th>Type</th><th>Path</th></tr></thead>
+      <tbody>
+        {{range .S.Recent}}
+        <tr><td>{{since .TS}}</td><td>{{if .Country}}{{.Country}}{{else}}—{{end}}</td><td>{{if .Bot}}<span class="warn">bot</span>{{else}}<span class="ok">human</span>{{end}}</td><td class="mono small">{{.Path}}</td></tr>
+        {{else}}<tr><td colspan="4" class="muted">No hits yet.</td></tr>{{end}}
+      </tbody>
+    </table>
+  </section>
+
+  <p class="muted small">Privacy: no IP addresses or user-agents are stored; a random first-party id measures returning visits; Do&nbsp;Not&nbsp;Track and Global Privacy Control are honoured; <a href="/analytics/optout">opt out</a>. Data is pruned after 180 days.</p>
+</main>
+{{template "foot" .}}
+</body></html>{{end}}

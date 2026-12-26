@@ -1,0 +1,33 @@
+{{define "landing"}}<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LeakyLedger — a deliberately vulnerable wallet</title>
+<link rel="stylesheet" href="/static/app.css">
+</head><body>
+{{template "chrome" .}}
+<main class="wrap">
+  <section class="hero-card">
+    <h1>A wallet that's <span class="accent">meant to be broken</span>.</h1>
+    <p class="lead">LeakyLedger is a small but real fintech app — register, hold a balance, send money, read your transactions — built with a set of <b>deliberate, documented security flaws</b>. It's the live range for <a href="https://github.com/theGoodB0rg/exactchange" target="_blank" rel="noopener">ExactChange</a> and a hands-on target for web, API and mobile pentesting.</p>
+    <div class="cta">
+      <a class="btn big" href="/register">Create an account</a>
+      <a class="btn ghost big" href="/login">Log in</a>
+    </div>
+    <p class="demo-creds">Demo login: <code>you@leakyledger.lab</code> / <code>password</code></p>
+  </section>
+
+  <section>
+    <h2>What's wrong with it (on purpose)</h2>
+    <div class="grid">
+      <div class="vuln"><h3>Double-credit webhook</h3><p>The top-up webhook isn't idempotent, so one payment can be credited many times.</p></div>
+      <div class="vuln"><h3>IDOR</h3><p><code>/api/transactions/{id}</code> returns anyone's transaction — no ownership check.</p></div>
+      <div class="vuln"><h3>Mass assignment</h3><p>Registration trusts <code>is_admin</code> and <code>balance_kobo</code> from the client.</p></div>
+      <div class="vuln"><h3>SQL injection</h3><p>Transaction search concatenates your input into the query (error-based).</p></div>
+      <div class="vuln"><h3>Verbose errors</h3><p>Failures leak stack traces and internals straight to the caller.</p></div>
+      <div class="vuln"><h3>JWT alg:none</h3><p>The API accepts unsigned tokens, so admin is a forged claim away.</p></div>
+    </div>
+    <p class="muted">Every flaw has a write-up with the exploit and the fix, and the whole app flips to a patched build with one flag. Test only this lab — it exists to be attacked.</p>
+  </section>
+</main>
+{{template "foot" .}}
+</body></html>{{end}}

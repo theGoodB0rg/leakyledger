@@ -1,0 +1,19 @@
+{{define "register"}}<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Register — LeakyLedger</title>
+<link rel="stylesheet" href="/static/app.css">
+</head><body>
+{{template "chrome" .}}
+<main class="wrap narrow">
+  <h1>Create an account</h1>
+  {{if .Error}}<p class="error">{{.Error}}</p>{{end}}
+  <form method="post" action="/register" class="form">
+    <label>Email<input type="email" name="email" required autocomplete="username"></label>
+    <label>Password<input type="password" name="password" required autocomplete="new-password"></label>
+    <button class="btn big" type="submit">Register</button>
+  </form>
+  <p class="muted">Already have an account? <a href="/login">Log in</a>.</p>
+</main>
+{{template "foot" .}}
+</body></html>{{end}}

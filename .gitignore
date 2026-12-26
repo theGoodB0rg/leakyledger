@@ -1,0 +1,16 @@
+/bin/
+*.exe
+*.out
+*.test
+# runtime artifacts
+*.db
+*.db-wal
+*.db-shm
+*.log
+# geo database (fetched at build time; CC BY DB-IP, ~8MB, not committed)
+geo/*.mmdb
+# android build output
+/android/.gradle/
+/android/build/
+/android/app/build/
+/android/local.properties
