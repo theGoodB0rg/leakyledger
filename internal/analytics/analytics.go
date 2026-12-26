@@ -10,8 +10,7 @@
 //     hashed with a persistent secret only as a fallback id for no-JS clients
 //     and bots (which do not keep cookies), and the hash is one-way.
 //   - Do Not Track / Global Privacy Control are honoured: those visitors get a
-//     daily-rotating id (counted, but not followable across days) and no cookie,
-//     and there is an explicit opt-out.
+//     daily-rotating id (counted, but not followable across days) and no cookie.
 //   - Stored per event: timestamp, visitor id, country (from the host's geo
 //     header, not the IP), bot flag, browser-confirmed flag, path, source.
 //   - A retention cap prunes old events.

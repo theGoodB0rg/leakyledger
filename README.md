@@ -60,8 +60,8 @@ top pages and recent timestamps at `/stats` (token-gated).
 - **No IP addresses or user-agents are stored** (an IP+UA is one-way hashed only
   as a fallback id for no-JS clients and bots).
 - Country comes from the host's geo header, not the IP.
-- **Do Not Track / Global Privacy Control are honoured**, there's an
-  [opt-out](/analytics/optout), and events are pruned after 180 days.
+- **Do Not Track / Global Privacy Control are honoured**, and events are pruned
+  after 180 days.
 
 ## Secrets & config
 

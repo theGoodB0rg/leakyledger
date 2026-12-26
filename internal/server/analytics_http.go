@@ -20,9 +20,6 @@ func (s *Server) resolveVisitor(w http.ResponseWriter, r *http.Request) (id stri
 	ip := clientIP(r)
 
 	if c, err := r.Cookie(visitorCookie); err == nil && c.Value != "" {
-		if c.Value == "optout" {
-			return s.an.DailyID(ip, ua), bot // opted out: counted, not followed
-		}
 		return "c:" + c.Value, bot
 	}
 	if doNotTrack(r) {
@@ -133,16 +130,6 @@ func beaconSource(r *http.Request) string {
 		return o
 	}
 	return "beacon"
-}
-
-// GET /analytics/optout — stop following this browser across days.
-func (s *Server) optout(w http.ResponseWriter, r *http.Request) {
-	http.SetCookie(w, &http.Cookie{
-		Name: visitorCookie, Value: "optout", Path: "/",
-		Expires: time.Now().Add(365 * 24 * time.Hour), HttpOnly: true, Secure: isHTTPS(r), SameSite: http.SameSiteLaxMode,
-	})
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	_, _ = w.Write([]byte(`<p style="font:16px system-ui;padding:40px">You're opted out of returning-visitor analytics on this site. <a href="/">Back</a></p>`))
 }
 
 // GET /stats — the analytics dashboard. Requires ?token= when STATS_TOKEN is set;

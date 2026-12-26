@@ -103,7 +103,6 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/collect", s.collect)
 	mux.HandleFunc("POST /api/collect", s.collect)
 	mux.HandleFunc("OPTIONS /api/collect", s.collect)
-	mux.HandleFunc("GET /analytics/optout", s.optout)
 	mux.HandleFunc("GET /stats", s.stats)
 
 	// static assets + health
