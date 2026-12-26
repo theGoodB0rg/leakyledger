@@ -63,6 +63,27 @@ var catalog = []Challenge{
 		Requires: []string{"mass-assign"},
 	},
 	{
+		ID: "stored-xss", Title: "Persistent Pest", Category: "injection", Difficulty: "medium", Points: 30,
+		Brief:    "Post a support message that runs JavaScript when the conversation is viewed.",
+		Where:    "POST /api/support (Support screen)",
+		Hints:    []string{"The chat renders messages as HTML, unescaped.", "An <img src=x onerror=alert(1)> payload fires without a <script> tag."},
+		Requires: []string{"sqli"},
+	},
+	{
+		ID: "ssrf", Title: "Inside Job", Category: "access-control", Difficulty: "hard", Points: 35,
+		Brief:    "Set your avatar to a URL the server fetches, and point it at something internal.",
+		Where:    "POST /api/profile (Profile screen)",
+		Hints:    []string{"The server fetches your avatar URL to 'verify' it.", "Try an internal address — 127.0.0.1, 169.254.169.254, or the API's own host."},
+		Requires: []string{"idor"},
+	},
+	{
+		ID: "promo-reuse", Title: "Double Dip", Category: "business-logic", Difficulty: "medium", Points: 25,
+		Brief:    "Redeem a one-time welcome bonus more than once.",
+		Where:    "POST /api/promo (Rewards screen)",
+		Hints:    []string{"The code is WELCOME50. What stops you redeeming it twice?", "Nothing records that you already claimed it."},
+		Requires: []string{"double-credit"},
+	},
+	{
 		ID: "admin-flag", Title: "Crown Jewels", Category: "auth", Difficulty: "hard", Points: 40, Flag: true,
 		Brief:    "Dump every account in your sandbox and submit the admin's secret flag.",
 		Where:    "GET /api/admin/users",

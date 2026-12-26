@@ -74,15 +74,31 @@ CREATE TABLE IF NOT EXISTS tenants (
     last_seen  TIMESTAMP NOT NULL
 );
 CREATE TABLE IF NOT EXISTS users (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    tenant       TEXT NOT NULL,
+    email        TEXT NOT NULL,
+    pass_hash    TEXT NOT NULL,
+    salt         TEXT NOT NULL,
+    is_admin     INTEGER NOT NULL DEFAULT 0,
+    secret       TEXT NOT NULL DEFAULT '',       -- per-user secret (a flag lives here)
+    display_name TEXT NOT NULL DEFAULT '',
+    avatar       TEXT NOT NULL DEFAULT '',
+    created_at   TIMESTAMP NOT NULL,
+    UNIQUE(tenant, email)
+);
+CREATE TABLE IF NOT EXISTS messages (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
     tenant     TEXT NOT NULL,
-    email      TEXT NOT NULL,
-    pass_hash  TEXT NOT NULL,
-    salt       TEXT NOT NULL,
-    is_admin   INTEGER NOT NULL DEFAULT 0,
-    secret     TEXT NOT NULL DEFAULT '',         -- per-user secret (a flag lives here)
-    created_at TIMESTAMP NOT NULL,
-    UNIQUE(tenant, email)
+    author     TEXT NOT NULL,
+    body       TEXT NOT NULL,
+    created_at TIMESTAMP NOT NULL
+);
+CREATE TABLE IF NOT EXISTS redemptions (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    tenant     TEXT NOT NULL,
+    user_id    INTEGER NOT NULL,
+    code       TEXT NOT NULL,
+    created_at TIMESTAMP NOT NULL
 );
 CREATE TABLE IF NOT EXISTS wallets (
     user_id      INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
@@ -164,6 +180,8 @@ func (s *Store) ResetTenant(ctx context.Context, tenant string) error {
 	for _, q := range []string{
 		`DELETE FROM transactions WHERE tenant=?`,
 		`DELETE FROM processed_refs WHERE tenant=?`,
+		`DELETE FROM messages WHERE tenant=?`,
+		`DELETE FROM redemptions WHERE tenant=?`,
 		`DELETE FROM wallets WHERE tenant=?`,
 		`DELETE FROM users WHERE tenant=?`,
 	} {

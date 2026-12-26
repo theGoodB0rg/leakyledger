@@ -117,7 +117,37 @@ export const api = {
       req<{ alias: string }>(`/t/${t}/api/game/alias`, { method: "POST", body: { alias } }),
     reset: (t: string) => req(`/t/${t}/api/game/reset`, { method: "POST" }),
   },
+
+  support: {
+    list: (t: string, token: string) =>
+      req<{ messages: Msg[] }>(`/t/${t}/api/support`, { token }),
+    post: (t: string, token: string, body: string) =>
+      req<{ messages: Msg[] }>(`/t/${t}/api/support`, { method: "POST", token, body: { body } }),
+  },
+  profile: {
+    get: (t: string, token: string) =>
+      req<{ display_name: string; avatar: string; email: string }>(`/t/${t}/api/profile`, { token }),
+    set: (t: string, token: string, display_name: string, avatar: string) =>
+      req<Record<string, unknown>>(`/t/${t}/api/profile`, {
+        method: "POST",
+        token,
+        body: { display_name, avatar },
+      }),
+  },
+  promo: (t: string, token: string, code: string) =>
+    req<{ redeemed: boolean; times: number; balance_kobo: number }>(`/t/${t}/api/promo`, {
+      method: "POST",
+      token,
+      body: { code },
+    }),
 };
+
+export interface Msg {
+  id: number;
+  author: string;
+  body: string;
+  created_at: string;
+}
 
 export function naira(kobo: number): string {
   const neg = kobo < 0;

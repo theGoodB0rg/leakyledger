@@ -71,6 +71,11 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /t/{tenant}/webhook", s.webhook)              // double-credit
 	mux.HandleFunc("GET /t/{tenant}/api/admin/users", s.apiAdminUsers) // alg:none payoff
 	mux.HandleFunc("GET /t/{tenant}/api/_lab", s.apiLabInfo)
+	mux.HandleFunc("GET /t/{tenant}/api/support", s.supportList)  // stored XSS
+	mux.HandleFunc("POST /t/{tenant}/api/support", s.supportPost) // stored XSS
+	mux.HandleFunc("GET /t/{tenant}/api/profile", s.profileGet)
+	mux.HandleFunc("POST /t/{tenant}/api/profile", s.profileSet) // SSRF
+	mux.HandleFunc("POST /t/{tenant}/api/promo", s.promoRedeem)  // promo reuse
 
 	// tenant-scoped game
 	mux.HandleFunc("GET /t/{tenant}/api/game/challenges", s.gameChallenges)
